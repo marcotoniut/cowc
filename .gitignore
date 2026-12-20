@@ -1,0 +1,14 @@
+# Build output (use -out:build/... when compiling)
+build/
+*.bin
+*.exe
+*.pdb
+*.dSYM/
+*.o
+*.obj
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
