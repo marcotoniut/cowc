@@ -30,18 +30,26 @@ tools/loc.sh                                         # countable line count of s
 | Piece | Choice | Odin package |
 |-------|--------|--------------|
 | Group | ristretto255 | `core:crypto/ristretto255` |
+| Encryption | commutative: `lock(k, P) = k·P`, `unlock(k, C) = k⁻¹·C` | (built on the group) |
 | Signatures | ed25519, one session keypair per player | `core:crypto/ed25519` |
 | Hash | SHA3-256 | `core:crypto/sha3` |
 | Randomness | OS entropy | `core:crypto` |
 
-### Card encoding
+### Cards and locks (M1)
 
-Card `i` is currently the point `i·G`, where `G` is the ristretto255 generator. Index 0 is not used, because
-`0·G` is the identity element. This encoding is temporary: the design notes in `docs/` rule it out.
+Each card is a point derived by hashing `("ohsp/v1/card", session id, card id)` with SHA3-512 and mapping the
+result onto the group (`ge_set_wide_bytes`). The deck is rejected if a card maps to the identity or two cards
+collide. Cards are never encoded as `i·G`: with that encoding `k·(2G) = 2·(k·G)`, so one known card would
+identify the others (test `b01`).
+
+Locking multiplies a card by a secret non-zero key and unlocking multiplies by the key's inverse. Locks
+commute, so the two players can remove their layers in either order. The standard library has no scalar
+inversion, so `invert` computes `k^(q-2)` with `sc_square` and `sc_mul`. The exponent is public, so the
+sequence of operations does not depend on the key.
 
 ## Milestones
 
-- [ ] M1: encrypt and decrypt a card
+- [x] M1: cards, lock and unlock in both orders
 - [ ] M2: two independent contributions, each committed by hash before it is revealed
 - [ ] M3: two-party shuffle, so neither player knows the final order
 - [ ] M4: private draw and single-card reveal
@@ -54,3 +62,12 @@ blockchain.
 ## Known limits and weaknesses
 
 Kept up to date as we build.
+
+- **Locks are deterministic.** The same key on the same card always gives the same point, so reusing one key
+  across stages can link objects. Each key is meant for one shuffle and its own unlocks.
+- **Unlocking works on any point.** Whoever holds a key can be asked to unlock anything, so requests must be
+  checked before answering. The audit only sees afterwards.
+
+## How AI tools were used
+
+So far, Claude Code (Anthropic) wrote the test files (`tests/`) and the documentation (this README).
